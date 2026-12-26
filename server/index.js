@@ -42,7 +42,10 @@ function hostRoom(req, res) {
 }
 
 app.post('/api/host/room', hostRoom);
-app.post('/api/game', hostRoom);
+app.post('/api/game', (req, res) => {
+  if (req.body && req.body.play) return playHttp(req, res);
+  return hostRoom(req, res);
+});
 
 async function sendQr(req, res) {
   const text = String(req.query.text || '').slice(0, 200);
@@ -58,6 +61,7 @@ async function sendQr(req, res) {
 app.get('/api/qr', sendQr);
 app.get('/api/game', (req, res) => {
   if (req.query.text) return sendQr(req, res);
+  if (req.query.clientId) return pollHttp(req, res);
   res.json({ ok: true, ...roomsApi.stats(), voice: 'stun' });
 });
 
@@ -241,6 +245,74 @@ function bindPlayer(ws, room, player) {
   roomsApi.touch(room);
 }
 
+const httpClients = new Map();
+
+function httpSocket(id) {
+  const existing = httpClients.get(id);
+  if (existing) {
+    existing.lastSeen = Date.now();
+    existing.readyState = 1;
+    return existing;
+  }
+  const ws = {
+    id,
+    http: true,
+    readyState: 1,
+    role: null,
+    roomCode: null,
+    playerId: null,
+    out: [],
+    lastSeen: Date.now(),
+    send(data) {
+      try { this.out.push(JSON.parse(String(data))); } catch {}
+    },
+    close() { this.readyState = 3; },
+  };
+  httpClients.set(id, ws);
+  return ws;
+}
+
+function drain(ws) {
+  const messages = ws.out.splice(0, ws.out.length);
+  return messages;
+}
+
+function sweepHttp(now = Date.now()) {
+  for (const ws of httpClients.values()) {
+    if (now - ws.lastSeen < 20000) continue;
+    leaveSocket(ws);
+    httpClients.delete(ws.id);
+  }
+}
+
+function playHttp(req, res) {
+  const clientId = String(req.body.clientId || '').slice(0, 80);
+  if (!clientId) return res.status(400).json({ ok: false, error: 'Missing client.' });
+  roomsApi.tickRooms();
+  sweepHttp();
+  const ws = httpSocket(clientId);
+  handle(ws, req.body.message || {});
+  res.json({ ok: true, messages: drain(ws) });
+}
+
+function pollHttp(req, res) {
+  const clientId = String(req.query.clientId || '').slice(0, 80);
+  if (!clientId) return res.status(400).json({ ok: false, error: 'Missing client.' });
+  roomsApi.tickRooms();
+  sweepHttp();
+  const ws = httpClients.get(clientId);
+  if (!ws || !ws.roomCode) return res.json({ ok: true, messages: [] });
+  ws.lastSeen = Date.now();
+  const room = roomsApi.getRoom(ws.roomCode);
+  if (!room) {
+    ws.roomCode = null;
+    return res.json({ ok: true, messages: [{ type: 'room.closed' }] });
+  }
+  const messages = drain(ws);
+  messages.push(roomsApi.stateFor(room, ws.playerId, ws.role === 'player' ? 'player' : ws.role === 'watch' ? 'watch' : 'tv'));
+  res.json({ ok: true, messages });
+}
+
 function relayVoice(room, ws, msg) {
   if (!ws.playerId) return;
   if (msg.type === 'voice.signal' && msg.to) {
@@ -254,7 +326,10 @@ function relayVoice(room, ws, msg) {
   }
 }
 
-setInterval(() => roomsApi.tickRooms(), 500);
+setInterval(() => {
+  roomsApi.tickRooms();
+  sweepHttp();
+}, 500);
 
 if (require.main === module) {
   server.listen(PORT, '0.0.0.0', () => {
