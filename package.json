@@ -3,10 +3,11 @@
   "version": "2.0.0",
   "private": true,
   "description": "Host a room, share a code, and play party games on phones with an optional TV table.",
-  "main": "server.js",
+  "type": "commonjs",
+  "main": "index.js",
   "scripts": {
-    "start": "node server/index.js",
-    "dev": "node server/index.js",
+    "start": "node index.js",
+    "dev": "node index.js",
     "test": "node --test test/*.test.js"
   },
   "engines": {

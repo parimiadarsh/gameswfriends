@@ -105,12 +105,16 @@
     app.querySelector('#start').addEventListener('click', async () => {
       const name = app.querySelector('#name').value.trim();
       if (!name) { app.querySelector('#err').textContent = 'Enter your name.'; return; }
-      const res = await fetch('/api/host/room', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name }) });
-      const data = await res.json();
-      if (!data.ok) { app.querySelector('#err').textContent = data.error || 'Could not start a room.'; return; }
-      session = { code: data.code, token: data.token, name, color: COLORS[0] };
-      saveSeat();
-      location.href = '/' + data.code;
+      try {
+        const res = await fetch('/api/host/room', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name }) });
+        const data = await res.json();
+        if (!data.ok) { app.querySelector('#err').textContent = data.error || 'Could not start a room.'; return; }
+        session = { code: data.code, token: data.token, name, color: COLORS[0] };
+        saveSeat();
+        location.href = '/' + data.code;
+      } catch {
+        app.querySelector('#err').textContent = 'Could not start a room.';
+      }
     });
   }
 
@@ -214,7 +218,8 @@
     if (isHostPage && !state) return renderHost();
     if ((isBoard || watchMatch) && !state) {
       applyShell(true);
-      app.innerHTML = '<div class="wrap center"><h1>Opening the table…</h1></div>';
+      const waiting = net.connected ? 'Opening the table…' : 'Waiting for the game server…';
+      app.innerHTML = `<div class="wrap center"><h1>${waiting}</h1><p class="sub">${net.connected ? 'The room will show up here.' : 'The table cannot open until the server answers.'}</p></div>`;
       return;
     }
     if (!state) return renderJoin();
@@ -230,6 +235,7 @@
   }
 
   net.on('open', () => {
+    if ((isBoard || watchMatch) && !state) render();
     if (isBoard) {
       if (tvSession && tvSession.code) net.send({ type: 'host.resume', code: tvSession.code, hostToken: tvSession.hostToken });
       else net.send({ type: 'host.create' });
@@ -243,6 +249,9 @@
   net.on('host.resumed', (m) => { tvSession = { code: m.code, hostToken: m.hostToken }; localStorage.setItem(TVSTORE, JSON.stringify(tvSession)); });
   net.on('player.joined', (m) => { session = { code: m.code, token: m.token, name: draft.name, color: draft.color }; saveSeat(); history.replaceState(null, '', '/' + m.code); });
   net.on('player.resumed', (m) => { session = { ...(session || {}), code: m.code, token: m.token }; saveSeat(); });
+  net.on('close', () => {
+    if ((isBoard || watchMatch) && !state) render();
+  });
   net.on('state', (m) => { state = m; render(); });
   net.on('error', (m) => {
     joinError = m.message || m.code;

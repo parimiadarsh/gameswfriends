@@ -239,3 +239,5 @@ if (require.main === module) {
 }
 
 module.exports = server;
+module.exports.app = app;
+module.exports.server = server;
