@@ -7,10 +7,18 @@ const databaseUrl = (process.env.DATABASE_URL || '').trim();
 const published = (process.env.CURSOR_APP_ID || '').trim() !== '';
 const cache = globalThis;
 
+function pool() {
+  cache.gwfPool ??= new pg.Pool({
+    connectionString: databaseUrl,
+    max: 5,
+    connectionTimeoutMillis: 8000,
+  });
+  return cache.gwfPool;
+}
+
 async function sql(text, params = []) {
   if (databaseUrl !== '') {
-    cache.gwfPool ??= new pg.Pool({ connectionString: databaseUrl, max: 5 });
-    return (await cache.gwfPool.query(text, params)).rows;
+    return (await pool().query(text, params)).rows;
   }
   const building = process.env.npm_lifecycle_event === 'build' || process.env.NEXT_PHASE === 'phase-production-build';
   if (published && !building) {
@@ -44,4 +52,32 @@ async function startLocal() {
   }
 }
 
-module.exports = { sql };
+async function withTransaction(fn) {
+  if (databaseUrl !== '') {
+    const client = await pool().connect();
+    const query = async (text, params = []) => (await client.query(text, params)).rows;
+    try {
+      await client.query('BEGIN');
+      const result = await fn(query);
+      await client.query('COMMIT');
+      return result;
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+  const building = process.env.npm_lifecycle_event === 'build' || process.env.NEXT_PHASE === 'phase-production-build';
+  if (published && !building) {
+    throw new Error('DATABASE_URL is not set: declare the database in cursor-app.json and publish again');
+  }
+  cache.gwfLocal ??= startLocal().catch((error) => {
+    cache.gwfLocal = undefined;
+    throw error;
+  });
+  const db = await cache.gwfLocal;
+  return db.transaction(async (tx) => fn(async (text, params = []) => (await tx.query(text, params)).rows));
+}
+
+module.exports = { sql, withTransaction };

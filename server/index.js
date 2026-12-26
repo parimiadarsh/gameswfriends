@@ -368,14 +368,13 @@ function relayVoice(room, ws, msg) {
   }
 }
 
-setInterval(() => {
-  withStore(() => {
-    roomsApi.tickRooms();
-    sweepHttp();
-  }).catch((error) => console.error(error));
-}, 500);
-
 if (require.main === module) {
+  setInterval(() => {
+    withStore(() => {
+      roomsApi.tickRooms();
+      sweepHttp();
+    }).catch((error) => console.error(error));
+  }, 500);
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`Games w Friends listening on ${PORT}`);
   });

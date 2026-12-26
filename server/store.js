@@ -1,4 +1,4 @@
-const { sql } = require('./db');
+const { withTransaction } = require('./db');
 const roomsApi = require('./rooms');
 
 const LOCK = 7272742;
@@ -49,8 +49,8 @@ function blankRoom(data) {
   }, data);
 }
 
-async function load(httpClients, makeClient) {
-  const roomRows = await sql('select code, data from rooms');
+async function load(query, httpClients, makeClient) {
+  const roomRows = await query('select code, data from rooms');
   const seen = new Set();
   for (const row of roomRows) {
     const data = asObject(row.data);
@@ -64,7 +64,7 @@ async function load(httpClients, makeClient) {
     if (!seen.has(code)) roomsApi.rooms.delete(code);
   }
 
-  const clientRows = await sql('select id, data from http_clients');
+  const clientRows = await query('select id, data from http_clients');
   const clientIds = new Set();
   for (const row of clientRows) {
     const data = asObject(row.data);
@@ -99,23 +99,23 @@ function rebindHttp(httpClients) {
   }
 }
 
-async function save(httpClients) {
+async function save(query, httpClients) {
   const codes = [];
   for (const room of roomsApi.rooms.values()) {
     codes.push(room.code);
-    await sql(
+    await query(
       `insert into rooms (code, data, updated_at) values ($1, $2::jsonb, now())
        on conflict (code) do update set data = excluded.data, updated_at = now()`,
       [room.code, JSON.stringify(packRoom(room))],
     );
   }
-  if (codes.length) await sql('delete from rooms where not (code = any($1::text[]))', [codes]);
-  else await sql('delete from rooms');
+  if (codes.length) await query('delete from rooms where not (code = any($1::text[]))', [codes]);
+  else await query('delete from rooms');
 
   const ids = [];
   for (const ws of httpClients.values()) {
     ids.push(ws.id);
-    await sql(
+    await query(
       `insert into http_clients (id, data, updated_at) values ($1, $2::jsonb, now())
        on conflict (id) do update set data = excluded.data, updated_at = now()`,
       [ws.id, JSON.stringify({
@@ -128,30 +128,18 @@ async function save(httpClients) {
       })],
     );
   }
-  if (ids.length) await sql('delete from http_clients where not (id = any($1::text[]))', [ids]);
-  else await sql('delete from http_clients');
-}
-
-async function lock() {
-  await sql('select pg_advisory_lock($1)', [LOCK]);
-}
-
-async function unlock() {
-  await sql('select pg_advisory_unlock($1)', [LOCK]);
+  if (ids.length) await query('delete from http_clients where not (id = any($1::text[]))', [ids]);
+  else await query('delete from http_clients');
 }
 
 function withStore(httpClients, makeClient, fn) {
-  const run = chain.then(async () => {
-    await lock();
-    try {
-      await load(httpClients, makeClient);
-      const result = await fn();
-      await save(httpClients);
-      return result;
-    } finally {
-      await unlock().catch(() => {});
-    }
-  });
+  const run = chain.then(() => withTransaction(async (query) => {
+    await query('select pg_advisory_xact_lock($1)', [LOCK]);
+    await load(query, httpClients, makeClient);
+    const result = await fn();
+    await save(query, httpClients);
+    return result;
+  }));
   chain = run.catch(() => {});
   return run;
 }
