@@ -22,6 +22,24 @@
   if (session && session.name) draft.name = session.name;
   if (session && session.color) draft.color = session.color;
 
+  function themeIsDark() {
+    try { return localStorage.getItem('gwf.theme') === 'dark'; } catch { return false; }
+  }
+  function applyShell(tv) {
+    document.body.classList.toggle('tv', !!tv);
+    document.body.classList.toggle('dark', themeIsDark());
+  }
+  function themeButton() {
+    return `<button class="btn ghost" id="theme">${themeIsDark() ? 'Light' : 'Dark'}</button>`;
+  }
+  function bindTheme() {
+    const btn = app.querySelector('#theme');
+    if (!btn) return;
+    btn.addEventListener('click', () => {
+      try { localStorage.setItem('gwf.theme', themeIsDark() ? 'light' : 'dark'); } catch {}
+      render();
+    });
+  }
   function toast(msg) {
     toastEl.textContent = msg;
     toastEl.hidden = false;
@@ -37,7 +55,7 @@
   }
 
   function renderJoin() {
-    document.body.className = '';
+    applyShell(false);
     app.innerHTML = `<div class="wrap">
       <div class="hero"><img class="mark" src="/icon.svg" alt=""><h1>Games w Friends</h1><p class="sub">Join with a room code. No account, no payment.</p></div>
       <div class="card">
@@ -51,8 +69,10 @@
         <button class="btn" id="join">Join</button>
         <a class="btn ghost" href="/host">Host a room</a>
         <a class="btn ghost" href="/board">Open the TV table</a>
+        ${themeButton()}
       </div>
     </div>`;
+    bindTheme();
     app.querySelectorAll('[data-color]').forEach((b) => b.addEventListener('click', () => {
       draft.code = app.querySelector('#code').value.trim().toUpperCase();
       draft.name = app.querySelector('#name').value.trim();
@@ -69,7 +89,7 @@
   }
 
   function renderHost() {
-    document.body.className = '';
+    applyShell(false);
     app.innerHTML = `<div class="wrap">
       <div class="hero"><img class="mark" src="/icon.svg" alt=""><h1>Host a room</h1><p class="sub">Free to host. Friends join with the code.</p></div>
       <div class="card">
@@ -78,8 +98,10 @@
         <div class="err" id="err"></div>
         <button class="btn gold" id="start">Start a room</button>
         <a class="btn ghost" href="/">Join a room</a>
+        ${themeButton()}
       </div>
     </div>`;
+    bindTheme();
     app.querySelector('#start').addEventListener('click', async () => {
       const name = app.querySelector('#name').value.trim();
       if (!name) { app.querySelector('#err').textContent = 'Enter your name.'; return; }
@@ -107,7 +129,7 @@
         </div>
         <div class="card later"><h3>Later</h3>${room.later.map((g) => `<p><b>${esc(g.title)}</b> · ${esc(g.blurb)}</p>`).join('')}</div>
       </div>
-      ${tv ? '' : `<div class="dock"><button class="btn ghost" id="share">Share</button><button class="btn ghost" id="mic">Mic</button><button class="btn ghost" id="leave">Leave</button></div>`}
+      ${tv ? '' : `<div class="dock"><button class="btn ghost" id="share">Share</button>${themeButton()}<button class="btn ghost" id="mic">Mic</button><button class="btn ghost" id="leave">Leave</button></div>`}
     </div>`;
   }
 
@@ -138,7 +160,7 @@
 
   function renderRoom() {
     const tv = isBoard || !!watchMatch;
-    document.body.className = tv ? 'tv' : '';
+    applyShell(tv);
     if (!state.room.game) {
       app.innerHTML = lobbyHtml(tv);
       app.querySelectorAll('[data-game]').forEach((btn) => btn.addEventListener('click', () => {
@@ -157,7 +179,7 @@
       const keptGuess = app.querySelector('#guess') ? app.querySelector('#guess').value : '';
       const keptClue = app.querySelector('#clue') ? app.querySelector('#clue').value : '';
       app.innerHTML = `<div class="${tv ? 'tv' : ''}"><div class="top"><b>${esc(state.room.game.title)}</b><span class="code">${esc(state.room.code)}</span></div><div class="wrap" id="game"></div>
-        ${tv ? '' : `<div class="dock">${state.you && state.you.isLeader ? '<button class="btn coral" id="end">End game</button>' : ''}<button class="btn ghost" id="mic">Mic</button><button class="btn ghost" id="leave">Leave</button></div>`}</div>`;
+        ${tv ? '' : `<div class="dock">${state.you && state.you.isLeader ? '<button class="btn coral" id="end">End game</button>' : ''}${themeButton()}<button class="btn ghost" id="mic">Mic</button><button class="btn ghost" id="leave">Leave</button></div>`}</div>`;
       const root = app.querySelector('#game');
       if (tv) GameUI.renderTv(root, state);
       else GameUI.renderPhone(root, state, (msg) => net.send(msg));
@@ -185,12 +207,13 @@
       net.send({ type: 'player.leave' });
       session = null; saveSeat(); state = null; history.replaceState(null, '', '/'); renderJoin();
     });
+    bindTheme();
   }
 
   function render() {
     if (isHostPage && !state) return renderHost();
     if ((isBoard || watchMatch) && !state) {
-      document.body.className = 'tv';
+      applyShell(true);
       app.innerHTML = '<div class="wrap center"><h1>Opening the table…</h1></div>';
       return;
     }

@@ -52,7 +52,7 @@ function publicView(game) {
     giverId: giverId(game),
     category: game.category,
     clues: game.clues,
-    guesses: game.guesses.map((g) => ({ id: g.id, text: g.text, correct: g.correct })),
+    guesses: game.guesses.map((g) => ({ id: g.id, text: g.text, correct: g.correct, at: g.at || 0 })),
     waitingOn: waitingOn(game),
     scores: game.scores,
     timed: game.timed !== false,
@@ -127,7 +127,7 @@ function act(game, playerId, action) {
     const guess = normalizeGuess(text);
     if (!guess) return { error: 'Type a guess.' };
     const correct = guess === normalizeGuess(game.word);
-    game.guesses.push({ id: playerId, text, correct });
+    game.guesses.push({ id: playerId, text, correct, at: Date.now() });
     if (game.guesses.length > 30) game.guesses.shift();
     if (!game.guessedThisHint) game.guessedThisHint = [];
     if (!game.guessedThisHint.includes(playerId)) game.guessedThisHint.push(playerId);

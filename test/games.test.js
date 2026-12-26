@@ -48,6 +48,15 @@ test('guess the word hides the word on the TV view', () => {
   assert.ok(game.endsAt > Date.now());
 });
 
+test('guess the word timestamps each guess', () => {
+  const game = guessword.start([{ id: 'a' }, { id: 'b' }], { timed: false });
+  guessword.act(game, 'a', { action: 'clue', text: 'green trees' });
+  guessword.act(game, 'b', { action: 'guess', text: 'oak' });
+  const view = guessword.publicView(game);
+  assert.ok(view.clues[0].at > 0);
+  assert.ok(view.guesses[0].at >= view.clues[0].at);
+});
+
 test('guess the word bot gives a real hint', () => {
   const game = guessword.start([{ id: 'bot' }, { id: 'b' }], { timed: false });
   const action = guessword.botAct(game, 'bot');
@@ -111,9 +120,12 @@ test('guess the word bot does not repeat the same wrong guess', () => {
     guessword.act(game, 'a', { action: 'clue', text: 'xyzzy plugh ' + i });
     game.clues[game.clues.length - 1].at = Date.now() - 2000;
     const guess = guessword.botAct(game, 'bot');
+    assert.ok(guess && guess.text);
     guesses.push(guess.text);
     guessword.act(game, 'bot', guess);
+    if (game.solvedBy) break;
   }
+  assert.ok(guesses.length >= 1);
   assert.equal(new Set(guesses).size, guesses.length);
   assert.equal(guesses.every((text) => text === 'beach'), false);
 });

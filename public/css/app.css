@@ -39,9 +39,9 @@ h1 { font-size: 2.4rem; letter-spacing: -0.03em; }
   padding: 16px; box-shadow: var(--shadow); margin-top: 16px;
 }
 label { display: block; font-size: 0.85rem; color: var(--muted); margin: 10px 0 6px; }
-input[type="text"] {
+input[type="text"], input:not([type]) {
   width: 100%; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
-  background: white;
+  background: white; color: var(--text);
 }
 .code-input { letter-spacing: 0.28em; text-transform: uppercase; font-weight: 700; text-align: center; }
 .swatches { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -124,6 +124,32 @@ canvas.draw { width: 100%; height: 280px; touch-action: none; display: block; ba
 .sheet .card { width: min(420px, 100%); margin: 0; }
 .scoreline { display: flex; justify-content: space-between; gap: 8px; margin: 6px 0; }
 .row .btn { white-space: nowrap; width: auto; }
+body.dark {
+  --ink: #e8eefc;
+  --ink-2: #c9d4ee;
+  --paper: #0e1729;
+  --card: #18243d;
+  --line: rgba(255, 255, 255, 0.12);
+  --text: #f4efe6;
+  --muted: rgba(244, 239, 230, 0.72);
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+body.dark .btn { background: #e9c46a; color: #14213d; }
+body.dark .btn.ghost { background: transparent; color: var(--text); border-color: var(--line); }
+body.dark .btn.coral { background: var(--coral); color: white; }
+body.dark .btn.gold { background: var(--gold); color: #14213d; }
+body.dark input[type="text"],
+body.dark input:not([type]),
+body.dark .game,
+body.dark .chip { background: #101a2e; color: var(--text); }
+body.dark input::placeholder { color: rgba(244, 239, 230, 0.55); }
+body.dark .playing-card { background: #101a2e; color: var(--text); border-color: var(--line); }
+body.dark .playing-card.red { color: #ff8a80; }
+body.dark .dock { background: rgba(14, 23, 41, 0.94); }
+body.dark .top { background: #09101d; color: white; }
+body.dark .swatch.on { border-color: var(--gold); }
+body.dark .foot a { color: var(--gold); }
+body.dark #toast { background: #e9c46a; color: #14213d; }
 @media (min-width: 800px) {
   .games { grid-template-columns: 1fr 1fr; }
 }
