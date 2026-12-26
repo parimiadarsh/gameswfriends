@@ -8,7 +8,22 @@ const roomsApi = require('./rooms');
 const PORT = Number(process.env.PORT) || 3000;
 const app = express();
 const server = http.createServer(app);
-const wss = new WebSocketServer({ server, path: '/ws' });
+const wss = new WebSocketServer({ noServer: true });
+
+function socketPath(url) {
+  return String(url || '').split('?')[0];
+}
+
+server.on('upgrade', (req, socket, head) => {
+  const pathname = socketPath(req.url);
+  if (pathname !== '/ws' && pathname !== '/api/game') {
+    socket.destroy();
+    return;
+  }
+  wss.handleUpgrade(req, socket, head, (ws) => {
+    wss.emit('connection', ws, req);
+  });
+});
 
 app.disable('x-powered-by');
 app.use(express.json({ limit: '32kb' }));
@@ -18,15 +33,18 @@ app.get('/health', (_req, res) => {
   res.json({ ok: true, ...roomsApi.stats(), voice: 'stun' });
 });
 
-app.post('/api/host/room', (req, res) => {
+function hostRoom(req, res) {
   const name = roomsApi.cleanName(req.body && req.body.name);
   if (!name) return res.status(400).json({ ok: false, error: 'Enter your name.' });
   const room = roomsApi.createRoom({ hostName: name });
   const host = room.players[0];
   res.json({ ok: true, code: room.code, token: host.token, playerId: host.id, hostToken: room.hostToken });
-});
+}
 
-app.get('/api/qr', async (req, res) => {
+app.post('/api/host/room', hostRoom);
+app.post('/api/game', hostRoom);
+
+async function sendQr(req, res) {
   const text = String(req.query.text || '').slice(0, 200);
   if (!text) return res.status(400).send('Missing text');
   try {
@@ -35,6 +53,12 @@ app.get('/api/qr', async (req, res) => {
   } catch {
     res.status(500).send('QR failed');
   }
+}
+
+app.get('/api/qr', sendQr);
+app.get('/api/game', (req, res) => {
+  if (req.query.text) return sendQr(req, res);
+  res.json({ ok: true, ...roomsApi.stats(), voice: 'stun' });
 });
 
 function page(_req, res) {

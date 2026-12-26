@@ -1,6 +1,6 @@
 window.PartyNet = class PartyNet {
   constructor() {
-    this.url = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws';
+    this.url = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/game';
     this.handlers = {};
     this.ws = null;
     this.offset = 0;

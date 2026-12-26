@@ -106,7 +106,7 @@
       const name = app.querySelector('#name').value.trim();
       if (!name) { app.querySelector('#err').textContent = 'Enter your name.'; return; }
       try {
-        const res = await fetch('/api/host/room', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name }) });
+        const res = await fetch('/api/game', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name }) });
         const data = await res.json();
         if (!data.ok) { app.querySelector('#err').textContent = data.error || 'Could not start a room.'; return; }
         session = { code: data.code, token: data.token, name, color: COLORS[0] };
@@ -123,7 +123,7 @@
     const leader = state.you && state.you.isLeader;
     return `<div class="${tv ? 'tv' : ''}"><div class="${tv ? 'top' : 'top'}"><b>Games w Friends</b><span class="code">${esc(room.code)}</span></div>
       <div class="wrap">
-        ${tv ? `<div class="center"><p class="sub">Join at ${esc(location.host)}</p><div class="tv-code">${esc(room.code)}</div><img class="qr" alt="QR code to join" src="/api/qr?text=${encodeURIComponent(location.origin + '/' + room.code)}"></div>` : ''}
+        ${tv ? `<div class="center"><p class="sub">Join at ${esc(location.host)}</p><div class="tv-code">${esc(room.code)}</div><img class="qr" alt="QR code to join" src="/api/game?text=${encodeURIComponent(location.origin + '/' + room.code)}"></div>` : ''}
         <div class="card"><h2>Players</h2><div class="players">${room.players.map((p) => `<span class="chip">${avatar(p)}<span>${esc(p.name)}${p.isHost ? ' · host' : ''}${p.isBot ? ' · bot' : ''}${p.connected ? '' : ' · away'}</span></span>`).join('')}</div></div>
         <div class="card"><h2>Pick a game</h2><div class="games">${room.games.map((g) => {
           const votes = (room.votes[g.id] || []).length;
