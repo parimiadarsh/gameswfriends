@@ -73,8 +73,46 @@ const GUESS_HINTS = {
   parade: ['Marching band in the street', 'Floats and cheering', 'A celebration on the road'],
 };
 
+const GUESS_KEYS = {
+  beach: ['sand', 'ocean', 'waves', 'swim', 'shore', 'towel', 'seaside'],
+  library: ['books', 'quiet', 'read', 'stories', 'shelves', 'borrow'],
+  kitchen: ['cook', 'stove', 'sink', 'meals', 'pans', 'oven'],
+  airport: ['planes', 'flight', 'gates', 'travel', 'boarding', 'runway'],
+  museum: ['art', 'exhibits', 'paintings', 'history', 'gallery'],
+  pancake: ['breakfast', 'syrup', 'griddle', 'flat', 'flipped'],
+  spaghetti: ['pasta', 'noodles', 'sauce', 'italian', 'fork'],
+  popcorn: ['movie', 'snack', 'kernels', 'buttery', 'pops'],
+  sandwich: ['bread', 'lunch', 'slices', 'filling'],
+  chocolate: ['sweet', 'candy', 'dessert', 'cocoa', 'brown'],
+  thunder: ['lightning', 'storm', 'boom', 'loud'],
+  waterfall: ['cliff', 'cascade', 'rushing', 'falls'],
+  desert: ['dry', 'sandy', 'dunes', 'cactus', 'hot'],
+  forest: ['trees', 'woods', 'plants', 'wildlife', 'animals', 'green', 'canopy', 'woodland'],
+  glacier: ['ice', 'frozen', 'cold', 'mountain'],
+  doctor: ['sick', 'clinic', 'health', 'medicine', 'hospital'],
+  teacher: ['students', 'classroom', 'lessons', 'school', 'learn'],
+  astronaut: ['space', 'rocket', 'orbit', 'suit'],
+  chef: ['cook', 'restaurant', 'kitchen', 'recipes'],
+  detective: ['mystery', 'clues', 'investigate', 'case'],
+  guitar: ['strings', 'strum', 'music', 'songs', 'instrument'],
+  backpack: ['shoulders', 'school', 'hike', 'bag', 'books'],
+  mirror: ['reflection', 'glass', 'look'],
+  candle: ['flame', 'wax', 'wick', 'light', 'birthday'],
+  compass: ['north', 'direction', 'needle', 'navigate'],
+  soccer: ['ball', 'kick', 'goal', 'field', 'net'],
+  chess: ['board', 'king', 'checkmate', 'squares'],
+  karaoke: ['sing', 'lyrics', 'microphone', 'song'],
+  camping: ['tent', 'campfire', 'outdoors', 'stars'],
+  parade: ['march', 'floats', 'street', 'band', 'celebration'],
+};
+
 function pick(list, rng = Math.random) {
   return list[Math.floor(rng() * list.length)];
+}
+
+function keysFor(word, category) {
+  const hints = hintsFor(word, category).join(' ');
+  return [...new Set([...(GUESS_KEYS[word] || []), ...normalizeGuess(hints).split(' '), category].map((part) => normalizeGuess(part)).filter((part) => part.length > 2))];
 }
 
 function hintsFor(word, category) {
@@ -95,4 +133,4 @@ function normalizeGuess(text) {
     .trim();
 }
 
-module.exports = { PICTIONARY, GUESS_WORD, GUESS_HINTS, pick, hintsFor, normalizeGuess };
+module.exports = { PICTIONARY, GUESS_WORD, GUESS_HINTS, GUESS_KEYS, pick, hintsFor, keysFor, normalizeGuess };

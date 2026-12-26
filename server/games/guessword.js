@@ -1,4 +1,4 @@
-const { GUESS_WORD, pick, hintsFor, normalizeGuess } = require('../words');
+const { GUESS_WORD, pick, hintsFor, keysFor, normalizeGuess } = require('../words');
 
 const ROUND_MS = 60000;
 
@@ -162,23 +162,35 @@ function tick(game, now = Date.now()) {
   return false;
 }
 
+const STOP = new Set(['the', 'and', 'for', 'with', 'from', 'that', 'this', 'many', 'some', 'your', 'you', 'are', 'has', 'have', 'into', 'when', 'they', 'them', 'its', 'not', 'but', 'can', 'all', 'any']);
+
+function clueTokens(game) {
+  return [...new Set(game.clues.flatMap((c) => normalizeGuess(c.text).split(' ')).filter((token) => token.length > 2 && !STOP.has(token)))];
+}
+
+function related(a, b) {
+  return a === b || (a.length >= 4 && b.length >= 4 && (a.startsWith(b) || b.startsWith(a)));
+}
+
 function answerFromClues(game) {
-  const clues = game.clues.map((c) => normalizeGuess(c.text)).filter(Boolean);
-  const exact = [];
-  const partial = [];
-  for (const item of GUESS_WORD) {
-    const hints = hintsFor(item.word, item.category).map((text) => normalizeGuess(text));
-    if (clues.some((clue) => hints.includes(clue))) exact.push(item.word);
-    else if (clues.some((clue) => clue.length >= 8 && hints.some((hint) => hint.includes(clue) || clue.includes(hint)))) {
-      partial.push(item.word);
+  const tokens = clueTokens(game);
+  const guessed = new Set(game.guesses.map((g) => normalizeGuess(g.text)));
+  const ranked = GUESS_WORD.map((item) => {
+    const keys = keysFor(item.word, item.category);
+    let score = 0;
+    for (const token of tokens) {
+      if (keys.some((key) => related(token, key))) score += 1;
     }
+    return { word: item.word, category: item.category, score };
+  }).filter((item) => !guessed.has(normalizeGuess(item.word)));
+  ranked.sort((a, b) => b.score - a.score);
+  if (ranked.length && ranked[0].score > 0) {
+    const top = ranked.filter((item) => item.score === ranked[0].score);
+    return top[Math.floor(Math.random() * top.length)].word;
   }
-  const pool = exact.length ? exact : partial;
-  const fresh = pool.filter((word) => !game.guesses.some((g) => normalizeGuess(g.text) === normalizeGuess(word)));
-  const choices = fresh.length ? fresh : pool;
-  if (choices.length) return choices[0];
-  const miss = GUESS_WORD.find((item) => normalizeGuess(item.word) !== normalizeGuess(game.word));
-  return miss ? miss.word : 'no idea';
+  const sameCategory = ranked.filter((item) => item.category === game.category);
+  const pool = sameCategory.length ? sameCategory : ranked;
+  return pool.length ? pool[Math.floor(Math.random() * pool.length)].word : 'no idea';
 }
 
 function botAct(game, playerId) {

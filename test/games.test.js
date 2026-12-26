@@ -86,11 +86,36 @@ test('guess the word bot answers from the clue and scores a point', () => {
   assert.equal(result.correct, true);
   assert.equal(game.scores.bot, 2);
   assert.equal(game.scores.a, 1);
-  const vague = guessword.start([{ id: 'a' }, { id: 'bot' }], { timed: false });
-  guessword.act(vague, 'a', { action: 'clue', text: 'xyzzy plugh' });
-  vague.clues[0].at = Date.now() - 2000;
-  const miss = guessword.botAct(vague, 'bot');
-  assert.notEqual(miss.text, vague.word);
+  const forest = guessword.start([{ id: 'a' }, { id: 'bot' }], { timed: false });
+  forest.word = 'forest';
+  forest.category = 'Nature';
+  for (const text of ['many plants', 'wild green', 'animals home', 'woods']) {
+    guessword.act(forest, 'a', { action: 'clue', text });
+    forest.clues[forest.clues.length - 1].at = Date.now() - 2000;
+    const guess = guessword.botAct(forest, 'bot');
+    assert.notEqual(guess.text, 'beach');
+    assert.equal(forest.guesses.some((g) => g.text === guess.text), false);
+    guessword.act(forest, 'bot', guess);
+    if (forest.solvedBy) break;
+  }
+  assert.equal(forest.solvedBy, 'bot');
+  assert.equal(forest.guesses.at(-1).text, 'forest');
+});
+
+test('guess the word bot does not repeat the same wrong guess', () => {
+  const game = guessword.start([{ id: 'a' }, { id: 'bot' }], { timed: false });
+  game.word = 'forest';
+  game.category = 'Nature';
+  const guesses = [];
+  for (let i = 0; i < 3; i++) {
+    guessword.act(game, 'a', { action: 'clue', text: 'xyzzy plugh ' + i });
+    game.clues[game.clues.length - 1].at = Date.now() - 2000;
+    const guess = guessword.botAct(game, 'bot');
+    guesses.push(guess.text);
+    guessword.act(game, 'bot', guess);
+  }
+  assert.equal(new Set(guesses).size, guesses.length);
+  assert.equal(guesses.every((text) => text === 'beach'), false);
 });
 
 test('guess the word can start without a timer', () => {
