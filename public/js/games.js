@@ -173,14 +173,15 @@ window.GameUI = {
     const clock = timed ? ` · <span class="clock" data-ends="${v.endsAt || 0}">${left}s</span>` : ' · No timer';
     const points = v.solvedBy ? `<p><b>${this.esc(this.nameOf(state.room, v.solvedBy))} got it.</b> +2 for the guess, +1 for the clue.</p>` : '';
     const canPass = !timed && v.giving && (v.clues || []).length && !(v.waitingOn || []).length;
+    const over = v.finished ? `<p><b>Game over.</b> Final scores are above.</p>${state.you && state.you.isLeader ? '<button class="btn" id="backLobby">Back to lobby</button>' : '<p class="muted">Waiting for the leader to return to the lobby.</p>'}` : '';
     root.innerHTML = `<div class="card">
       <h2>Guess the Word</h2>
       <p class="scoreline">${this.scoreLine(state, v.scores)}</p>
-      <p class="muted">Category: ${this.esc(v.category)} · ${this.esc(this.nameOf(state.room, v.giverId))} gives clues${clock}</p>
+      <p class="muted">Round ${v.round || 1} of ${v.maxRounds || 1} · Category: ${this.esc(v.category)} · ${this.esc(this.nameOf(state.room, v.giverId))} gives clues${clock}</p>
       ${v.giving ? `<p><b>Your word:</b> ${this.esc(v.word)}</p><p class="muted">Give a clue. The others will guess from it.</p>` : v.lastWord ? `<p>The word was <b>${this.esc(v.lastWord)}</b></p>${points}` : '<p>Wait for a clue, then guess.</p>'}
       <div class="hints">${this.guessLog(state, v)}</div>
       ${v.phase === 'clue' && (v.waitingOn || []).length ? `<p class="muted">Waiting for a guess from ${this.esc((v.waitingOn || []).map((id) => this.nameOf(state.room, id)).join(', '))}.</p>` : ''}
-      ${v.phase !== 'clue' ? '<p>Next word in a moment.</p>' : v.giving ? `${(v.waitingOn || []).length ? '' : `<div class="row"><input id="clue" type="text" maxlength="80" placeholder="A clue, not the word"><button class="btn" id="sendClue" style="width:auto">Send clue</button></div>`}${canPass ? '<button class="btn ghost" id="skipWord">Pass</button>' : ''}` : `<div class="row"><input id="guess" type="text" maxlength="40" placeholder="Your guess"><button class="btn" id="sendGuess" style="width:auto">Guess</button></div>`}
+      ${v.finished ? over : v.phase !== 'clue' ? '<p>Next word in a moment.</p>' : v.giving ? `${(v.waitingOn || []).length ? '' : `<div class="row"><input id="clue" type="text" maxlength="80" placeholder="A clue, not the word"><button class="btn" id="sendClue" style="width:auto">Send clue</button></div>`}${canPass ? '<button class="btn ghost" id="skipWord">Pass</button>' : ''}` : `<div class="row"><input id="guess" type="text" maxlength="40" placeholder="Your guess"><button class="btn" id="sendGuess" style="width:auto">Guess</button></div>`}
     </div>`;
     const bind = (id, action, field) => {
       const input = root.querySelector(field);
@@ -197,14 +198,17 @@ window.GameUI = {
     bind('#sendGuess', 'guess', '#guess');
     const skip = root.querySelector('#skipWord');
     if (skip) skip.addEventListener('click', () => send({ type: 'game', action: 'skip' }));
+    const back = root.querySelector('#backLobby');
+    if (back) back.addEventListener('click', () => send({ type: 'host.end' }));
   },
   guessTv(root, state) {
     const v = state.view;
     root.innerHTML = `<div class="card center"><h2>Guess the Word</h2>
       <p>Category: ${this.esc(v.category)}</p>
       <p class="scoreline">${this.scoreLine(state, v.scores)}</p>
-      <p>${this.esc(this.nameOf(state.room, v.giverId))} is giving clues${v.timed === false ? ' · No timer' : ''}</p>
+      <p>Round ${v.round || 1} of ${v.maxRounds || 1} · ${this.esc(this.nameOf(state.room, v.giverId))} is giving clues${v.timed === false ? ' · No timer' : ''}</p>
       ${v.lastWord ? `<p>The word was <b>${this.esc(v.lastWord)}</b></p>${v.solvedBy ? `<p><b>${this.esc(this.nameOf(state.room, v.solvedBy))} got it.</b> +2 for the guess, +1 for the clue.</p>` : ''}` : '<p class="muted">The word stays hidden until the reveal.</p>'}
+      ${v.finished ? '<p><b>Game over.</b></p>' : ''}
       <div class="hints">${this.guessLog(state, v)}</div>
       ${v.phase === 'clue' && (v.waitingOn || []).length ? `<p class="muted">Next hint after a guess from ${this.esc((v.waitingOn || []).map((id) => this.nameOf(state.room, id)).join(', '))}.</p>` : ''}
     </div>`;

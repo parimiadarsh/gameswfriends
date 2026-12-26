@@ -130,6 +130,17 @@ test('guess the word bot does not repeat the same wrong guess', () => {
   assert.equal(guesses.every((text) => text === 'beach'), false);
 });
 
+test('guess the word finishes after the last round', () => {
+  const game = guessword.start([{ id: 'a' }, { id: 'b' }], { timed: false });
+  assert.equal(game.maxRounds, 3);
+  game.round = 3;
+  game.endsAt = Date.now() - 1;
+  game.phase = 'reveal';
+  assert.equal(guessword.tick(game, Date.now()), true);
+  assert.equal(game.finished, true);
+  assert.equal(guessword.publicView(game).finished, true);
+});
+
 test('guess the word can start without a timer', () => {
   const game = guessword.start([{ id: 'a' }, { id: 'b' }], { timed: false });
   assert.equal(game.timed, false);
