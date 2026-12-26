@@ -72,7 +72,7 @@ function addPlayer(room, { name, color, isHost }) {
     color: cleanColor(color),
     token: token(),
     connected: true,
-    isHost: !!isHost || room.players.length === 0,
+    isHost: !!isHost || !room.players.some((p) => p.isHost && !p.isBot),
     isBot: false,
   };
   if (player.isHost) {
@@ -105,7 +105,7 @@ function findByToken(room, seatToken) {
 }
 
 function leader(room) {
-  return room.players.find((p) => p.isHost) || room.players[0] || null;
+  return room.players.find((p) => p.isHost && !p.isBot) || room.players.find((p) => !p.isBot) || null;
 }
 
 function seatedFor(room, gameId) {

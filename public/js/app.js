@@ -125,14 +125,15 @@
     return `<div class="${tv ? 'tv' : ''}"><div class="${tv ? 'top' : 'top'}"><b>Games w Friends</b><span class="code">${esc(room.code)}</span></div>
       <div class="wrap">
         ${tv ? `<div class="center"><p class="sub">Join at ${esc(location.host)}</p><div class="tv-code">${esc(room.code)}</div><img class="qr" alt="QR code to join" src="/api/game?text=${encodeURIComponent(location.origin + '/' + room.code)}"></div>` : ''}
-        <div class="card"><h2>Players</h2><div class="players">${room.players.length ? room.players.map((p) => `<span class="chip">${avatar(p)}<span>${esc(p.name)}${p.isHost ? ' · host' : ''}${p.isBot ? ' · bot' : ''}${p.connected ? '' : ' · away'}</span></span>`).join('') : '<p class="muted">Nobody has joined yet. Players join with the code.</p>'}</div></div>
-        <div class="card"><h2>Pick a game</h2>${lobbyNotice ? `<p class="err" id="lobby-notice">${esc(lobbyNotice)}</p>` : ''}<div class="games">${room.games.map((g) => {
+        <div class="card"><h2>Players</h2>${tv && lobbyNotice ? `<p class="err" id="lobby-notice">${esc(lobbyNotice)}</p>` : ''}<div class="players">${room.players.length ? room.players.map((p) => `<span class="chip">${avatar(p)}<span>${esc(p.name)}${p.isHost ? ' · host' : ''}${p.isBot ? ' · bot' : ''}${p.connected ? '' : ' · away'}</span></span>`).join('') : '<p class="muted">Nobody has joined yet. Players join with the code.</p>'}</div>
+        ${leader || isBoard ? `<div class="row" style="margin-top:12px"><button class="btn ghost" id="bot">Add bot</button><button class="btn ghost" id="unbot">Remove bot</button></div>` : ''}
+        </div>
+        ${tv ? `<div class="card"><h2>Scores</h2><div class="scoreline">${room.players.length ? room.players.map((p) => `<span>${esc(p.name)}: <b>0</b></span>`).join('') : '<p class="muted">Scores show here after players join.</p>'}</div><p class="muted">The host starts the game from their phone after players or bots have joined.</p></div>` : `<div class="card"><h2>Pick a game</h2>${lobbyNotice ? `<p class="err" id="lobby-notice">${esc(lobbyNotice)}</p>` : ''}<div class="games">${room.games.map((g) => {
           const votes = (room.votes[g.id] || []).length;
           return `<button class="game" data-game="${g.id}"><b>${esc(g.title)}</b><br><small>${esc(g.players)} · ${esc(g.blurb)}${votes ? ' · ' + votes + ' vote' + (votes === 1 ? '' : 's') : ''}</small></button>`;
         }).join('')}</div>
-        ${leader || isBoard ? `<div class="row" style="margin-top:12px"><button class="btn ghost" id="bot">Add bot</button><button class="btn ghost" id="unbot">Remove bot</button></div>` : ''}
         </div>
-        <div class="card later"><h3>Later</h3>${room.later.map((g) => `<p><b>${esc(g.title)}</b> · ${esc(g.blurb)}</p>`).join('')}</div>
+        <div class="card later"><h3>Later</h3>${room.later.map((g) => `<p><b>${esc(g.title)}</b> · ${esc(g.blurb)}</p>`).join('')}</div>`}
       </div>
       ${tv ? '' : `<div class="dock"><button class="btn ghost" id="share">Share</button>${themeButton()}<button class="btn ghost" id="mic">Mic</button><button class="btn ghost" id="leave">Leave</button></div>`}
     </div>`;
@@ -169,7 +170,7 @@
     if (!state.room.game) {
       app.innerHTML = lobbyHtml(tv);
       app.querySelectorAll('[data-game]').forEach((btn) => btn.addEventListener('click', () => {
-        const canStart = isBoard || !!(state.you && state.you.isLeader);
+        const canStart = !!(state.you && state.you.isLeader);
         if (canStart && btn.dataset.game === 'guessword') {
           showGuessMode();
           return;
@@ -185,7 +186,7 @@
       const keptGuess = app.querySelector('#guess') ? app.querySelector('#guess').value : '';
       const keptClue = app.querySelector('#clue') ? app.querySelector('#clue').value : '';
       app.innerHTML = `<div class="${tv ? 'tv' : ''}"><div class="top"><b>${esc(state.room.game.title)}</b><span class="code">${esc(state.room.code)}</span></div><div class="wrap" id="game"></div>
-        ${tv ? (isBoard ? '<div class="dock"><button class="btn coral" id="end">End game</button></div>' : '') : `<div class="dock">${state.you && state.you.isLeader ? '<button class="btn coral" id="end">End game</button>' : ''}${themeButton()}<button class="btn ghost" id="mic">Mic</button><button class="btn ghost" id="leave">Leave</button></div>`}</div>`;
+        ${tv ? '' : `<div class="dock">${state.you && state.you.isLeader ? '<button class="btn coral" id="end">End game</button>' : ''}${themeButton()}<button class="btn ghost" id="mic">Mic</button><button class="btn ghost" id="leave">Leave</button></div>`}</div>`;
       const root = app.querySelector('#game');
       if (tv) GameUI.renderTv(root, state);
       else GameUI.renderPhone(root, state, (msg) => net.send(msg));

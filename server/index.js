@@ -187,7 +187,7 @@ function handle(ws, msg) {
   const player = ws.playerId ? room.players.find((p) => p.id === ws.playerId) : null;
   const isLeader = player && roomsApi.leader(room) && roomsApi.leader(room).id === player.id;
   const tvHost = ws.role === 'tv' && ws.hostToken && ws.hostToken === room.hostToken;
-  const canHost = isLeader || tvHost;
+  const canManagePlayers = isLeader || tvHost;
 
   if (type === 'player.leave') {
     if (player) {
@@ -217,34 +217,34 @@ function handle(ws, msg) {
     return;
   }
   if (type === 'host.start') {
-    if (!canHost) return fail(ws, 'not_leader', 'Only the leader can start a game.');
+    if (!isLeader) return fail(ws, 'not_leader', 'Only the host can start a game.');
     const result = roomsApi.startGame(room, msg.game, msg.options);
     if (result.error) return fail(ws, 'start', result.error);
     roomsApi.broadcast(room);
     return;
   }
   if (type === 'host.end') {
-    if (!canHost) return fail(ws, 'not_leader', 'Only the leader can end the game.');
+    if (!isLeader) return fail(ws, 'not_leader', 'Only the host can end the game.');
     roomsApi.endGame(room);
     roomsApi.broadcast(room);
     return;
   }
   if (type === 'host.kick') {
-    if (!canHost) return fail(ws, 'not_leader', 'Only the leader can remove a player.');
+    if (!canManagePlayers) return fail(ws, 'not_leader', 'Only the host can remove a player.');
     const result = roomsApi.kick(room, msg.playerId);
     if (result.error) return fail(ws, 'kick', result.error);
     roomsApi.broadcast(room);
     return;
   }
   if (type === 'host.addBot') {
-    if (!canHost) return fail(ws, 'not_leader', 'Only the leader can add a bot.');
+    if (!canManagePlayers) return fail(ws, 'not_leader', 'Only the host can add a bot.');
     const result = roomsApi.addBot(room);
     if (result.error) return fail(ws, 'bot', result.error);
     roomsApi.broadcast(room);
     return;
   }
   if (type === 'host.removeBot') {
-    if (!canHost) return fail(ws, 'not_leader', 'Only the leader can remove a bot.');
+    if (!canManagePlayers) return fail(ws, 'not_leader', 'Only the host can remove a bot.');
     const bot = [...room.players].reverse().find((p) => p.isBot);
     if (bot) room.players = room.players.filter((p) => p.id !== bot.id);
     roomsApi.broadcast(room);
