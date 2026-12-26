@@ -170,7 +170,11 @@ window.GameUI = {
     const bind = (id, action, field) => {
       const input = root.querySelector(field);
       const btn = root.querySelector(id);
-      const go = () => { if (input && input.value.trim()) send({ type: 'game', action, text: input.value }); };
+      const go = () => {
+        if (!input || !input.value.trim()) return;
+        send({ type: 'game', action, text: input.value });
+        input.value = '';
+      };
       if (btn) btn.addEventListener('click', go);
       if (input) input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
     };
