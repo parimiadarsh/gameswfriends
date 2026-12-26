@@ -18,7 +18,7 @@ Open [http://localhost:3000/host](http://localhost:3000/host) to start a room. F
 - Blackjack
 - Chess
 - Pictionary
-- Guess the Word, with a timer or without one
+- Guess the Word, with a timer or without one. This game is at a decent stage, at least for single player with a bot.
 
 ## Later
 
