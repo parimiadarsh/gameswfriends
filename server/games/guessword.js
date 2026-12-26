@@ -1,4 +1,4 @@
-const { GUESS_WORD, pick, normalizeGuess } = require('../words');
+const { GUESS_WORD, pick, hintsFor, normalizeGuess } = require('../words');
 
 const ROUND_MS = 60000;
 
@@ -144,8 +144,16 @@ function tick(game, now = Date.now()) {
 function botAct(game, playerId) {
   if (game.phase !== 'clue') return null;
   if (playerId === giverId(game)) {
-    if (!game.clues.length) return { action: 'clue', text: 'A short hint about the category' };
-    return null;
+    const hints = hintsFor(game.word, game.category).filter((text) => {
+      const clue = normalizeGuess(text);
+      return clue && !clue.includes(normalizeGuess(game.word));
+    });
+    const used = new Set(game.clues.map((c) => c.text));
+    const next = hints.find((text) => !used.has(text));
+    if (!next) return null;
+    const lastAt = game.clues.length ? game.clues[game.clues.length - 1].at : 0;
+    if (game.clues.length && Date.now() - lastAt < 7000) return null;
+    return { action: 'clue', text: next };
   }
   if (!game.solvedBy && Math.random() < 0.06) return { action: 'guess', text: game.word };
   return null;

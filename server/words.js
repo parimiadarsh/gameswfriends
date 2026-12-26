@@ -40,8 +40,52 @@ const GUESS_WORD = [
   { word: 'parade', category: 'Play' },
 ];
 
+const GUESS_HINTS = {
+  beach: ['People bring towels here', 'Sand and waves', 'Good for swimming'],
+  library: ['Quiet place with books', 'You can borrow stories here', 'Shelves and reading'],
+  kitchen: ['Meals are cooked here', 'Stove and sink', 'Pots and pans live here'],
+  airport: ['Planes take off from here', 'Gates and boarding passes', 'Travelers wait for flights'],
+  museum: ['Art and old objects on display', 'Quiet halls and exhibits', 'A place to look, not touch'],
+  pancake: ['Flat breakfast on a griddle', 'Often served with syrup', 'Flipped while cooking'],
+  spaghetti: ['Long pasta with sauce', 'Twirl it on a fork', 'Italian noodle dinner'],
+  popcorn: ['Movie snack that pops', 'Buttery and salty', 'Kernels that puff up'],
+  sandwich: ['Filling between two slices', 'Easy lunch to hold', 'Bread on both sides'],
+  chocolate: ['Sweet brown treat', 'Melts in your hand', 'Used in many desserts'],
+  thunder: ['Loud sound after lightning', 'Booms during a storm', 'You hear it in the sky'],
+  waterfall: ['Water dropping off a cliff', 'Loud rushing stream', 'Mist at the bottom'],
+  desert: ['Very dry and sandy', 'Little rain falls here', 'Hot days, cold nights'],
+  forest: ['Lots of trees together', 'Shade and wildlife', 'A walk under the canopy'],
+  glacier: ['Slow river of ice', 'Found on cold mountains', 'Melts into streams'],
+  doctor: ['Helps sick people', 'Works in a clinic', 'Checks your health'],
+  teacher: ['Helps students learn', 'Works in a classroom', 'Gives lessons'],
+  astronaut: ['Travels into space', 'Wears a special suit', 'Rides a rocket'],
+  chef: ['Cooks for a restaurant', 'Wears a tall hat', 'Leads the kitchen'],
+  detective: ['Solves mysteries', 'Looks for clues', 'Asks lots of questions'],
+  guitar: ['Has strings you strum', 'Used in many songs', 'Held across your lap'],
+  backpack: ['Carried on your shoulders', 'Holds books or snacks', 'Used on hikes and school days'],
+  mirror: ['Shows your reflection', 'Hangs on a wall', 'Glass that looks back'],
+  candle: ['Gives light when lit', 'Wax and a wick', 'Used on a birthday cake'],
+  compass: ['Needle points north', 'Helps you find direction', 'Used when you are lost'],
+  soccer: ['Kick a ball into a net', 'Played on a grass field', 'Teams of eleven'],
+  chess: ['Board game with kings', 'Black and white squares', 'Checkmate wins'],
+  karaoke: ['Sing along to a track', 'Lyrics on a screen', 'Microphone and music'],
+  camping: ['Sleep outside in a tent', 'Campfire and stars', 'A trip in the woods'],
+  parade: ['Marching band in the street', 'Floats and cheering', 'A celebration on the road'],
+};
+
 function pick(list, rng = Math.random) {
   return list[Math.floor(rng() * list.length)];
+}
+
+function hintsFor(word, category) {
+  const custom = GUESS_HINTS[word];
+  if (custom && custom.length) return custom.slice();
+  const letter = String(word || '?')[0].toUpperCase();
+  return [
+    `It belongs with ${category || 'this category'}`,
+    `It starts with the letter ${letter}`,
+    `It has ${String(word || '').length} letters`,
+  ];
 }
 
 function normalizeGuess(text) {
@@ -51,4 +95,4 @@ function normalizeGuess(text) {
     .trim();
 }
 
-module.exports = { PICTIONARY, GUESS_WORD, pick, normalizeGuess };
+module.exports = { PICTIONARY, GUESS_WORD, GUESS_HINTS, pick, hintsFor, normalizeGuess };

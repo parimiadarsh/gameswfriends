@@ -5,6 +5,7 @@ const blackjack = require('../server/games/blackjack');
 const pictionary = require('../server/games/pictionary');
 const guessword = require('../server/games/guessword');
 const rooms = require('../server/rooms');
+const { hintsFor, normalizeGuess } = require('../server/words');
 
 test('chess starts with 20 legal white moves', () => {
   const game = chess.start([{ id: 'a' }, { id: 'b' }]);
@@ -45,6 +46,18 @@ test('guess the word hides the word on the TV view', () => {
   assert.ok(guessword.playerView(game, 'a').word);
   assert.equal(guessword.publicView(game).timed, true);
   assert.ok(game.endsAt > Date.now());
+});
+
+test('guess the word bot gives a real hint', () => {
+  const game = guessword.start([{ id: 'bot' }, { id: 'b' }], { timed: false });
+  const action = guessword.botAct(game, 'bot');
+  assert.equal(action.action, 'clue');
+  assert.notEqual(action.text, 'A short hint about the category');
+  assert.ok(hintsFor(game.word, game.category).includes(action.text));
+  assert.equal(normalizeGuess(action.text).includes(normalizeGuess(game.word)), false);
+  const sent = guessword.act(game, 'bot', action);
+  assert.equal(sent.ok, true);
+  assert.equal(game.clues[0].text, action.text);
 });
 
 test('guess the word can start without a timer', () => {
