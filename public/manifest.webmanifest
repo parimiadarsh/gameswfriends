@@ -1,0 +1,12 @@
+{
+  "name": "Games w Friends",
+  "short_name": "Games",
+  "description": "Host a room and play together on phones.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#14213d",
+  "theme_color": "#14213d",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
