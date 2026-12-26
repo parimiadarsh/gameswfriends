@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    { "source": "/host", "destination": "/index.html" },
+    { "source": "/board", "destination": "/index.html" },
+    { "source": "/watch/:code", "destination": "/index.html" },
+    { "source": "/:code([A-Za-z]{5})", "destination": "/index.html" }
+  ]
+}
