@@ -1,0 +1,52 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const chess = require('../server/games/chess');
+const blackjack = require('../server/games/blackjack');
+const pictionary = require('../server/games/pictionary');
+const guessword = require('../server/games/guessword');
+const rooms = require('../server/rooms');
+
+test('chess starts with 20 legal white moves', () => {
+  const game = chess.start([{ id: 'a' }, { id: 'b' }]);
+  assert.equal(chess.legalMoves(game).length, 20);
+});
+
+test('chess rejects an illegal jump', () => {
+  const game = chess.start([{ id: 'a' }, { id: 'b' }]);
+  const result = chess.act(game, 'a', { action: 'move', from: 'e2', to: 'e5' });
+  assert.equal(result.error, 'That move is not legal.');
+});
+
+test('chess accepts e2e4', () => {
+  const game = chess.start([{ id: 'a' }, { id: 'b' }]);
+  const result = chess.act(game, 'a', { action: 'move', from: 'e2', to: 'e4' });
+  assert.equal(result.ok, true);
+  assert.equal(game.turn, 'b');
+});
+
+test('blackjack deal gives two cards', () => {
+  const game = blackjack.start([{ id: 'a' }]);
+  assert.equal(game.seats[0].cards.length, 2);
+  assert.equal(game.dealer.length, 2);
+});
+
+test('pictionary hides the word from guessers', () => {
+  const game = pictionary.start([{ id: 'a' }, { id: 'b' }]);
+  const drawer = pictionary.playerView(game, 'a');
+  const guesser = pictionary.playerView(game, 'b');
+  assert.ok(drawer.word);
+  assert.equal(guesser.word, '');
+  assert.equal(pictionary.publicView(game).lastWord, '');
+});
+
+test('guess the word hides the word on the TV view', () => {
+  const game = guessword.start([{ id: 'a' }, { id: 'b' }]);
+  assert.equal(guessword.publicView(game).lastWord, '');
+  assert.ok(guessword.playerView(game, 'a').word);
+});
+
+test('rooms make 5 letter codes without I or O', () => {
+  const room = rooms.createRoom({ hostName: 'Ada' });
+  assert.match(room.code, /^[ABCDEFGHJKLMNPQRSTUVWXYZ]{5}$/);
+  assert.equal(room.players[0].name, 'Ada');
+});

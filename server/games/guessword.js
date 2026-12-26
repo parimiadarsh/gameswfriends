@@ -1,0 +1,156 @@
+const { GUESS_WORD, pick, normalizeGuess } = require('../words');
+
+const ROUND_MS = 60000;
+
+function start(players) {
+  const order = players.map((p) => p.id);
+  const pickWord = pick(GUESS_WORD);
+  const game = {
+    order,
+    giverIndex: 0,
+    word: pickWord.word,
+    category: pickWord.category,
+    used: [pickWord.word],
+    clues: [],
+    guesses: [],
+    solvedBy: null,
+    scores: Object.fromEntries(order.map((id) => [id, 0])),
+    endsAt: Date.now() + ROUND_MS,
+    phase: 'clue',
+    round: 1,
+    maxRounds: Math.max(order.length, 3),
+    finished: false,
+    lastWord: '',
+  };
+  return game;
+}
+
+function giverId(game) {
+  return game.order[game.giverIndex] || null;
+}
+
+function publicView(game) {
+  return {
+    phase: game.phase,
+    giverId: giverId(game),
+    category: game.category,
+    clues: game.clues,
+    guesses: game.guesses.map((g) => ({ id: g.id, text: g.correct ? g.text : g.text, correct: g.correct })),
+    scores: game.scores,
+    endsAt: game.endsAt,
+    round: game.round,
+    maxRounds: game.maxRounds,
+    solvedBy: game.solvedBy,
+    lastWord: game.phase === 'reveal' || game.finished ? game.lastWord || game.word : '',
+    finished: game.finished,
+  };
+}
+
+function playerView(game, playerId) {
+  const view = publicView(game);
+  const giving = playerId === giverId(game) && game.phase === 'clue';
+  view.giving = giving;
+  view.word = giving ? game.word : '';
+  return view;
+}
+
+function nextRound(game) {
+  game.lastWord = game.word;
+  if (game.round >= game.maxRounds) {
+    game.phase = 'reveal';
+    game.finished = true;
+    game.endsAt = 0;
+    return;
+  }
+  game.round += 1;
+  game.giverIndex = (game.giverIndex + 1) % game.order.length;
+  let pickWord = pick(GUESS_WORD);
+  let guard = 0;
+  while (game.used.includes(pickWord.word) && guard < 20) {
+    pickWord = pick(GUESS_WORD);
+    guard += 1;
+  }
+  game.word = pickWord.word;
+  game.category = pickWord.category;
+  game.used.push(pickWord.word);
+  game.clues = [];
+  game.guesses = [];
+  game.solvedBy = null;
+  game.phase = 'clue';
+  game.endsAt = Date.now() + ROUND_MS;
+}
+
+function reveal(game) {
+  game.phase = 'reveal';
+  game.lastWord = game.word;
+  game.endsAt = Date.now() + 4000;
+}
+
+function act(game, playerId, action) {
+  if (game.finished) return { error: 'This game is over.' };
+  if (action.action === 'clue') {
+    if (playerId !== giverId(game) || game.phase !== 'clue') return { error: 'Only the clue giver can send a clue.' };
+    const text = String(action.text || '').trim().slice(0, 80);
+    if (!text) return { error: 'Write a short clue.' };
+    if (normalizeGuess(text).includes(normalizeGuess(game.word))) return { error: 'The clue cannot contain the word.' };
+    game.clues.push({ text, at: Date.now() });
+    if (game.clues.length > 12) game.clues.shift();
+    return { ok: true };
+  }
+  if (action.action === 'guess') {
+    if (game.phase !== 'clue') return { error: 'Wait for the next word.' };
+    if (playerId === giverId(game)) return { error: 'The clue giver does not guess.' };
+    if (game.solvedBy) return { error: 'This word is already solved.' };
+    const text = String(action.text || '').trim().slice(0, 40);
+    const guess = normalizeGuess(text);
+    if (!guess) return { error: 'Type a guess.' };
+    const correct = guess === normalizeGuess(game.word);
+    game.guesses.push({ id: playerId, text, correct });
+    if (game.guesses.length > 30) game.guesses.shift();
+    if (correct) {
+      game.solvedBy = playerId;
+      game.scores[playerId] = (game.scores[playerId] || 0) + 2;
+      const giver = giverId(game);
+      game.scores[giver] = (game.scores[giver] || 0) + 1;
+      reveal(game);
+    }
+    return { ok: true, correct };
+  }
+  return { error: 'Unknown Guess the Word action.' };
+}
+
+function tick(game, now = Date.now()) {
+  if (game.finished) return false;
+  if (game.phase === 'clue' && now >= game.endsAt) {
+    reveal(game);
+    return true;
+  }
+  if (game.phase === 'reveal' && now >= game.endsAt) {
+    nextRound(game);
+    return true;
+  }
+  return false;
+}
+
+function botAct(game, playerId) {
+  if (game.phase !== 'clue') return null;
+  if (playerId === giverId(game)) {
+    if (!game.clues.length) return { action: 'clue', text: 'A short hint about the category' };
+    return null;
+  }
+  if (!game.solvedBy && Math.random() < 0.06) return { action: 'guess', text: game.word };
+  return null;
+}
+
+module.exports = {
+  id: 'guessword',
+  title: 'Guess the Word',
+  minPlayers: 2,
+  maxPlayers: 12,
+  start,
+  publicView,
+  playerView,
+  act,
+  tick,
+  botAct,
+};
