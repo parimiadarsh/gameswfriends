@@ -232,6 +232,10 @@ function relayVoice(room, ws, msg) {
 
 setInterval(() => roomsApi.tickRooms(), 500);
 
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`Games w Friends listening on ${PORT}`);
-});
+if (require.main === module) {
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`Games w Friends listening on ${PORT}`);
+  });
+}
+
+module.exports = server;
