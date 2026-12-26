@@ -54,6 +54,12 @@ window.PartyNet = class PartyNet {
       let msg; try { msg = JSON.parse(ev.data); } catch { return; }
       this.deliver(msg);
     };
+    this.ws.onerror = () => {
+      if (!opened) {
+        clearTimeout(failTimer);
+        try { this.ws && this.ws.close(); } catch {}
+      }
+    };
     this.ws.onclose = (ev) => {
       clearTimeout(failTimer);
       this.connected = false;

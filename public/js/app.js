@@ -216,6 +216,11 @@
 
   function render() {
     if (isHostPage && !state) return renderHost();
+    if (codeMatch && !state && session && session.token) {
+      applyShell(false);
+      app.innerHTML = `<div class="wrap center"><h1>Joining ${esc(codeMatch[1].toUpperCase())}…</h1><p class="sub">${joinError ? esc(joinError) : 'Opening your seat in the room.'}</p>${joinError ? '<a class="btn ghost" href="/">Back to join</a>' : ''}</div>`;
+      return;
+    }
     if ((isBoard || watchMatch) && !state) {
       applyShell(true);
       const waiting = net.connected ? 'Opening the table…' : 'Waiting for the game server…';
@@ -235,6 +240,7 @@
   }
 
   net.on('open', () => {
+    if (isHostPage) return renderHost();
     if ((isBoard || watchMatch) && !state) render();
     if (isBoard) {
       if (tvSession && tvSession.code) net.send({ type: 'host.resume', code: tvSession.code, hostToken: tvSession.hostToken });
@@ -263,9 +269,9 @@
     }
     if (!state) render(); else toast(joinError);
   });
-  net.on('kicked', () => { session = null; state = null; joinError = 'You were removed from the room.'; renderJoin(); });
-  net.on('room.closed', () => { session = null; state = null; joinError = 'That room has closed.'; if (isBoard) { tvSession = null; localStorage.removeItem(TVSTORE); net.send({ type: 'host.create' }); } else renderJoin(); });
-  net.on('replaced', () => { joinError = 'This seat was opened on another screen.'; state = null; renderJoin(); });
+  net.on('kicked', () => { session = null; state = null; joinError = 'You were removed from the room.'; if (isHostPage) renderHost(); else renderJoin(); });
+  net.on('room.closed', () => { session = null; state = null; joinError = 'That room has closed.'; if (isBoard) { tvSession = null; localStorage.removeItem(TVSTORE); net.send({ type: 'host.create' }); } else if (isHostPage) renderHost(); else render(); });
+  net.on('replaced', () => { joinError = 'This seat was opened on another screen.'; state = null; if (isHostPage) renderHost(); else render(); });
   net.on('guess.miss', () => {
     toast('Not yet');
     const input = document.querySelector('#guess');

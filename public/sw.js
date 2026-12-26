@@ -1,4 +1,4 @@
-const CACHE = 'gwf-v5';
+const CACHE = 'gwf-v6';
 const KEEP = ['/', '/host', '/board', '/css/app.css', '/js/net.js', '/js/voice.js', '/js/games.js', '/js/app.js', '/icon.svg', '/manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
