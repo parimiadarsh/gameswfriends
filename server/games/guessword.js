@@ -162,6 +162,25 @@ function tick(game, now = Date.now()) {
   return false;
 }
 
+function answerFromClues(game) {
+  const clues = game.clues.map((c) => normalizeGuess(c.text)).filter(Boolean);
+  const exact = [];
+  const partial = [];
+  for (const item of GUESS_WORD) {
+    const hints = hintsFor(item.word, item.category).map((text) => normalizeGuess(text));
+    if (clues.some((clue) => hints.includes(clue))) exact.push(item.word);
+    else if (clues.some((clue) => clue.length >= 8 && hints.some((hint) => hint.includes(clue) || clue.includes(hint)))) {
+      partial.push(item.word);
+    }
+  }
+  const pool = exact.length ? exact : partial;
+  const fresh = pool.filter((word) => !game.guesses.some((g) => normalizeGuess(g.text) === normalizeGuess(word)));
+  const choices = fresh.length ? fresh : pool;
+  if (choices.length) return choices[0];
+  const miss = GUESS_WORD.find((item) => normalizeGuess(item.word) !== normalizeGuess(game.word));
+  return miss ? miss.word : 'no idea';
+}
+
 function botAct(game, playerId) {
   if (game.phase !== 'clue') return null;
   if (playerId === giverId(game)) {
@@ -179,9 +198,7 @@ function botAct(game, playerId) {
   if ((game.guessedThisHint || []).includes(playerId)) return null;
   const lastAt = game.clues[game.clues.length - 1].at;
   if (Date.now() - lastAt < 1200) return null;
-  if (game.clues.length >= 3 || Math.random() < 0.2) return { action: 'guess', text: game.word };
-  const wrong = GUESS_WORD.find((item) => item.word !== game.word);
-  return { action: 'guess', text: wrong ? wrong.word : 'no idea' };
+  return { action: 'guess', text: answerFromClues(game) };
 }
 
 module.exports = {

@@ -123,6 +123,7 @@ canvas.draw { width: 100%; height: 280px; touch-action: none; display: block; ba
 }
 .sheet .card { width: min(420px, 100%); margin: 0; }
 .scoreline { display: flex; justify-content: space-between; gap: 8px; margin: 6px 0; }
+.row .btn { white-space: nowrap; width: auto; }
 @media (min-width: 800px) {
   .games { grid-template-columns: 1fr 1fr; }
 }

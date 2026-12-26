@@ -74,6 +74,25 @@ test('guess the word waits for every guess before the next hint', () => {
   assert.notEqual(next.text, first.text);
 });
 
+test('guess the word bot answers from the clue and scores a point', () => {
+  const game = guessword.start([{ id: 'a' }, { id: 'bot' }], { timed: false });
+  const clue = require('../server/words').hintsFor(game.word, game.category)[0];
+  guessword.act(game, 'a', { action: 'clue', text: clue });
+  game.clues[0].at = Date.now() - 2000;
+  const guess = guessword.botAct(game, 'bot');
+  assert.equal(guess.action, 'guess');
+  assert.equal(guess.text, game.word);
+  const result = guessword.act(game, 'bot', guess);
+  assert.equal(result.correct, true);
+  assert.equal(game.scores.bot, 2);
+  assert.equal(game.scores.a, 1);
+  const vague = guessword.start([{ id: 'a' }, { id: 'bot' }], { timed: false });
+  guessword.act(vague, 'a', { action: 'clue', text: 'xyzzy plugh' });
+  vague.clues[0].at = Date.now() - 2000;
+  const miss = guessword.botAct(vague, 'bot');
+  assert.notEqual(miss.text, vague.word);
+});
+
 test('guess the word can start without a timer', () => {
   const game = guessword.start([{ id: 'a' }, { id: 'b' }], { timed: false });
   assert.equal(game.timed, false);
