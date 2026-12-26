@@ -155,13 +155,15 @@ window.GameUI = {
   },
   guessPhone(root, state, send) {
     const v = state.view;
+    const timed = v.timed !== false;
     const left = Math.ceil(Math.max(0, (v.endsAt || 0) - Date.now()) / 1000);
+    const clock = timed ? ` · <span class="clock" data-ends="${v.endsAt || 0}">${left}s</span>` : ' · No timer';
     root.innerHTML = `<div class="card">
       <h2>Guess the Word</h2>
-      <p class="muted">Category: ${this.esc(v.category)} · ${this.esc(this.nameOf(state.room, v.giverId))} gives clues · <span class="clock" data-ends="${v.endsAt || 0}">${left}s</span></p>
+      <p class="muted">Category: ${this.esc(v.category)} · ${this.esc(this.nameOf(state.room, v.giverId))} gives clues${clock}</p>
       ${v.giving ? `<p><b>Your word:</b> ${this.esc(v.word)}</p>` : v.lastWord ? `<p>The word was <b>${this.esc(v.lastWord)}</b></p>` : '<p>Listen or read the clues, then guess.</p>'}
       <div>${(v.clues || []).map((c) => `<p>Clue: ${this.esc(c.text)}</p>`).join('') || '<p class="muted">No clues yet.</p>'}</div>
-      ${v.phase !== 'clue' ? '<p>Next word in a moment.</p>' : v.giving ? `<div class="row"><input id="clue" type="text" maxlength="80" placeholder="Short clue, not the word"><button class="btn" id="sendClue" style="width:auto">Send</button></div>` : `<div class="row"><input id="guess" type="text" maxlength="40" placeholder="Your guess"><button class="btn" id="sendGuess" style="width:auto">Guess</button></div>`}
+      ${v.phase !== 'clue' ? '<p>Next word in a moment.</p>' : v.giving ? `<div class="row"><input id="clue" type="text" maxlength="80" placeholder="Short clue, not the word"><button class="btn" id="sendClue" style="width:auto">Send</button></div>${timed ? '' : '<button class="btn ghost" id="skipWord">Skip word</button>'}` : `<div class="row"><input id="guess" type="text" maxlength="40" placeholder="Your guess"><button class="btn" id="sendGuess" style="width:auto">Guess</button></div>`}
     </div>`;
     const bind = (id, action, field) => {
       const input = root.querySelector(field);
@@ -172,12 +174,14 @@ window.GameUI = {
     };
     bind('#sendClue', 'clue', '#clue');
     bind('#sendGuess', 'guess', '#guess');
+    const skip = root.querySelector('#skipWord');
+    if (skip) skip.addEventListener('click', () => send({ type: 'game', action: 'skip' }));
   },
   guessTv(root, state) {
     const v = state.view;
     root.innerHTML = `<div class="card center"><h2>Guess the Word</h2>
       <p>Category: ${this.esc(v.category)}</p>
-      <p>${this.esc(this.nameOf(state.room, v.giverId))} is giving clues</p>
+      <p>${this.esc(this.nameOf(state.room, v.giverId))} is giving clues${v.timed === false ? ' · No timer' : ''}</p>
       ${v.lastWord ? `<p>The word was <b>${this.esc(v.lastWord)}</b></p>` : '<p class="muted">The word stays hidden until the reveal.</p>'}
       ${(v.clues || []).map((c) => `<p>${this.esc(c.text)}</p>`).join('')}
     </div>`;

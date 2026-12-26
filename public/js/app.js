@@ -111,12 +111,41 @@
     </div>`;
   }
 
+  function showGuessMode() {
+    const existing = document.getElementById('guess-mode');
+    if (existing) existing.remove();
+    const sheet = document.createElement('div');
+    sheet.id = 'guess-mode';
+    sheet.className = 'sheet';
+    sheet.innerHTML = `<div class="card">
+      <h2>Guess the Word</h2>
+      <p class="muted">Choose how this game should run.</p>
+      <button class="btn" id="guess-timed">With a timer</button>
+      <button class="btn ghost" id="guess-untimed">Without a timer</button>
+      <button class="btn ghost" id="guess-cancel">Cancel</button>
+    </div>`;
+    document.body.appendChild(sheet);
+    sheet.querySelector('#guess-timed').addEventListener('click', () => {
+      sheet.remove();
+      net.send({ type: 'host.start', game: 'guessword', options: { timed: true } });
+    });
+    sheet.querySelector('#guess-untimed').addEventListener('click', () => {
+      sheet.remove();
+      net.send({ type: 'host.start', game: 'guessword', options: { timed: false } });
+    });
+    sheet.querySelector('#guess-cancel').addEventListener('click', () => sheet.remove());
+  }
+
   function renderRoom() {
     const tv = isBoard || !!watchMatch;
     document.body.className = tv ? 'tv' : '';
     if (!state.room.game) {
       app.innerHTML = lobbyHtml(tv);
       app.querySelectorAll('[data-game]').forEach((btn) => btn.addEventListener('click', () => {
+        if (state.you && state.you.isLeader && btn.dataset.game === 'guessword') {
+          showGuessMode();
+          return;
+        }
         if (state.you && state.you.isLeader) net.send({ type: 'host.start', game: btn.dataset.game });
         else if (state.you) net.send({ type: 'player.vote', game: btn.dataset.game });
       }));

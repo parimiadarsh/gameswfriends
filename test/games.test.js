@@ -43,6 +43,19 @@ test('guess the word hides the word on the TV view', () => {
   const game = guessword.start([{ id: 'a' }, { id: 'b' }]);
   assert.equal(guessword.publicView(game).lastWord, '');
   assert.ok(guessword.playerView(game, 'a').word);
+  assert.equal(guessword.publicView(game).timed, true);
+  assert.ok(game.endsAt > Date.now());
+});
+
+test('guess the word can start without a timer', () => {
+  const game = guessword.start([{ id: 'a' }, { id: 'b' }], { timed: false });
+  assert.equal(game.timed, false);
+  assert.equal(game.endsAt, 0);
+  assert.equal(guessword.tick(game, Date.now() + 120000), false);
+  assert.equal(game.phase, 'clue');
+  const skip = guessword.act(game, 'a', { action: 'skip' });
+  assert.equal(skip.ok, true);
+  assert.equal(game.phase, 'reveal');
 });
 
 test('rooms make 5 letter codes without I or O', () => {

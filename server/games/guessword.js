@@ -2,9 +2,10 @@ const { GUESS_WORD, pick, normalizeGuess } = require('../words');
 
 const ROUND_MS = 60000;
 
-function start(players) {
+function start(players, options = {}) {
   const order = players.map((p) => p.id);
   const pickWord = pick(GUESS_WORD);
+  const timed = options.timed !== false;
   const game = {
     order,
     giverIndex: 0,
@@ -15,7 +16,8 @@ function start(players) {
     guesses: [],
     solvedBy: null,
     scores: Object.fromEntries(order.map((id) => [id, 0])),
-    endsAt: Date.now() + ROUND_MS,
+    timed,
+    endsAt: timed ? Date.now() + ROUND_MS : 0,
     phase: 'clue',
     round: 1,
     maxRounds: Math.max(order.length, 3),
@@ -37,6 +39,7 @@ function publicView(game) {
     clues: game.clues,
     guesses: game.guesses.map((g) => ({ id: g.id, text: g.correct ? g.text : g.text, correct: g.correct })),
     scores: game.scores,
+    timed: game.timed !== false,
     endsAt: game.endsAt,
     round: game.round,
     maxRounds: game.maxRounds,
@@ -77,7 +80,7 @@ function nextRound(game) {
   game.guesses = [];
   game.solvedBy = null;
   game.phase = 'clue';
-  game.endsAt = Date.now() + ROUND_MS;
+  game.endsAt = game.timed !== false ? Date.now() + ROUND_MS : 0;
 }
 
 function reveal(game) {
@@ -116,12 +119,18 @@ function act(game, playerId, action) {
     }
     return { ok: true, correct };
   }
+  if (action.action === 'skip') {
+    if (game.timed !== false) return { error: 'Skip is only for games without a timer.' };
+    if (playerId !== giverId(game) || game.phase !== 'clue') return { error: 'Only the clue giver can skip this word.' };
+    reveal(game);
+    return { ok: true };
+  }
   return { error: 'Unknown Guess the Word action.' };
 }
 
 function tick(game, now = Date.now()) {
   if (game.finished) return false;
-  if (game.phase === 'clue' && now >= game.endsAt) {
+  if (game.timed !== false && game.phase === 'clue' && game.endsAt && now >= game.endsAt) {
     reveal(game);
     return true;
   }

@@ -18,7 +18,7 @@ Open [http://localhost:3000/host](http://localhost:3000/host) to start a room. F
 - Blackjack
 - Chess
 - Pictionary
-- Guess the Word
+- Guess the Word, with a timer or without one
 
 ## Later
 

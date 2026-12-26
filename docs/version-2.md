@@ -24,7 +24,7 @@ This version keeps the Version 1 play model and drops commerce.
 - Blackjack
 - Chess
 - Pictionary
-- Guess the Word
+- Guess the Word, with a timer or without one
 
 ## Later games
 

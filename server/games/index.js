@@ -9,7 +9,7 @@ const CATALOG = [
   { id: 'blackjack', title: 'Blackjack', min: 1, max: 8, blurb: 'Beat the dealer. Play chips only.', players: '1–8' },
   { id: 'chess', title: 'Chess', min: 2, max: 2, blurb: 'Two players, everyone else watches.', players: '2' },
   { id: 'pictionary', title: 'Pictionary', min: 2, max: 12, blurb: 'One person draws. Everyone else guesses.', players: '2–12' },
-  { id: 'guessword', title: 'Guess the Word', min: 2, max: 12, blurb: 'One clue giver. The others type guesses.', players: '2–12' },
+  { id: 'guessword', title: 'Guess the Word', min: 2, max: 12, blurb: 'One clue giver. Play with a timer or without one.', players: '2–12' },
 ];
 
 const LATER = [

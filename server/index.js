@@ -171,7 +171,7 @@ function handle(ws, msg) {
   }
   if (type === 'host.start') {
     if (!isLeader) return fail(ws, 'not_leader', 'Only the leader can start a game.');
-    const result = roomsApi.startGame(room, msg.game);
+    const result = roomsApi.startGame(room, msg.game, msg.options);
     if (result.error) return fail(ws, 'start', result.error);
     roomsApi.broadcast(room);
     return;

@@ -115,14 +115,14 @@ function seatedFor(room, gameId) {
   return humans.slice(0, meta.max);
 }
 
-function startGame(room, gameId) {
+function startGame(room, gameId, options) {
   const engine = GAMES[gameId];
   const meta = CATALOG.find((g) => g.id === gameId);
   if (!engine || !meta) return { error: 'Pick a game from the list.' };
   const seated = seatedFor(room, gameId);
   if (seated.length < meta.min) return { error: `${meta.title} needs at least ${meta.min} player${meta.min === 1 ? '' : 's'}.` };
   room.gameId = gameId;
-  room.game = engine.start(seated);
+  room.game = engine.start(seated, options || {});
   room.startedAt = Date.now();
   room.votes = {};
   touch(room);
