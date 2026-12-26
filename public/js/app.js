@@ -154,11 +154,17 @@
       if (bot) bot.addEventListener('click', () => net.send({ type: 'host.addBot' }));
       if (unbot) unbot.addEventListener('click', () => net.send({ type: 'host.removeBot' }));
     } else {
+      const keptGuess = app.querySelector('#guess') ? app.querySelector('#guess').value : '';
+      const keptClue = app.querySelector('#clue') ? app.querySelector('#clue').value : '';
       app.innerHTML = `<div class="${tv ? 'tv' : ''}"><div class="top"><b>${esc(state.room.game.title)}</b><span class="code">${esc(state.room.code)}</span></div><div class="wrap" id="game"></div>
         ${tv ? '' : `<div class="dock">${state.you && state.you.isLeader ? '<button class="btn coral" id="end">End game</button>' : ''}<button class="btn ghost" id="mic">Mic</button><button class="btn ghost" id="leave">Leave</button></div>`}</div>`;
       const root = app.querySelector('#game');
       if (tv) GameUI.renderTv(root, state);
       else GameUI.renderPhone(root, state, (msg) => net.send(msg));
+      const guess = app.querySelector('#guess');
+      const clue = app.querySelector('#clue');
+      if (guess && keptGuess) guess.value = keptGuess;
+      if (clue && keptClue) clue.value = keptClue;
       const end = app.querySelector('#end');
       if (end) end.addEventListener('click', () => net.send({ type: 'host.end' }));
     }

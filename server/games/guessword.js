@@ -14,6 +14,7 @@ function start(players, options = {}) {
     used: [pickWord.word],
     clues: [],
     guesses: [],
+    guessedThisHint: [],
     solvedBy: null,
     scores: Object.fromEntries(order.map((id) => [id, 0])),
     timed,
@@ -31,13 +32,28 @@ function giverId(game) {
   return game.order[game.giverIndex] || null;
 }
 
+function guesserIds(game) {
+  return game.order.filter((id) => id !== giverId(game));
+}
+
+function waitingOn(game) {
+  if (game.phase !== 'clue' || !game.clues.length || game.solvedBy) return [];
+  const guessed = new Set(game.guessedThisHint || []);
+  return guesserIds(game).filter((id) => !guessed.has(id));
+}
+
+function everyoneGuessed(game) {
+  return waitingOn(game).length === 0;
+}
+
 function publicView(game) {
   return {
     phase: game.phase,
     giverId: giverId(game),
     category: game.category,
     clues: game.clues,
-    guesses: game.guesses.map((g) => ({ id: g.id, text: g.correct ? g.text : g.text, correct: g.correct })),
+    guesses: game.guesses.map((g) => ({ id: g.id, text: g.text, correct: g.correct })),
+    waitingOn: waitingOn(game),
     scores: game.scores,
     timed: game.timed !== false,
     endsAt: game.endsAt,
@@ -78,6 +94,7 @@ function nextRound(game) {
   game.used.push(pickWord.word);
   game.clues = [];
   game.guesses = [];
+  game.guessedThisHint = [];
   game.solvedBy = null;
   game.phase = 'clue';
   game.endsAt = game.timed !== false ? Date.now() + ROUND_MS : 0;
@@ -96,7 +113,9 @@ function act(game, playerId, action) {
     const text = String(action.text || '').trim().slice(0, 80);
     if (!text) return { error: 'Write a short clue.' };
     if (normalizeGuess(text).includes(normalizeGuess(game.word))) return { error: 'The clue cannot contain the word.' };
+    if (game.clues.length && !everyoneGuessed(game)) return { error: 'Wait until everyone has guessed.' };
     game.clues.push({ text, at: Date.now() });
+    game.guessedThisHint = [];
     if (game.clues.length > 12) game.clues.shift();
     return { ok: true };
   }
@@ -110,6 +129,8 @@ function act(game, playerId, action) {
     const correct = guess === normalizeGuess(game.word);
     game.guesses.push({ id: playerId, text, correct });
     if (game.guesses.length > 30) game.guesses.shift();
+    if (!game.guessedThisHint) game.guessedThisHint = [];
+    if (!game.guessedThisHint.includes(playerId)) game.guessedThisHint.push(playerId);
     if (correct) {
       game.solvedBy = playerId;
       game.scores[playerId] = (game.scores[playerId] || 0) + 2;
@@ -144,6 +165,7 @@ function tick(game, now = Date.now()) {
 function botAct(game, playerId) {
   if (game.phase !== 'clue') return null;
   if (playerId === giverId(game)) {
+    if (game.clues.length && !everyoneGuessed(game)) return null;
     const hints = hintsFor(game.word, game.category).filter((text) => {
       const clue = normalizeGuess(text);
       return clue && !clue.includes(normalizeGuess(game.word));
@@ -151,12 +173,15 @@ function botAct(game, playerId) {
     const used = new Set(game.clues.map((c) => c.text));
     const next = hints.find((text) => !used.has(text));
     if (!next) return null;
-    const lastAt = game.clues.length ? game.clues[game.clues.length - 1].at : 0;
-    if (game.clues.length && Date.now() - lastAt < 7000) return null;
     return { action: 'clue', text: next };
   }
-  if (!game.solvedBy && Math.random() < 0.06) return { action: 'guess', text: game.word };
-  return null;
+  if (game.solvedBy || !game.clues.length) return null;
+  if ((game.guessedThisHint || []).includes(playerId)) return null;
+  const lastAt = game.clues[game.clues.length - 1].at;
+  if (Date.now() - lastAt < 1200) return null;
+  if (game.clues.length >= 3 || Math.random() < 0.2) return { action: 'guess', text: game.word };
+  const wrong = GUESS_WORD.find((item) => item.word !== game.word);
+  return { action: 'guess', text: wrong ? wrong.word : 'no idea' };
 }
 
 module.exports = {

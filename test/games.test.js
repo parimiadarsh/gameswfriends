@@ -60,6 +60,20 @@ test('guess the word bot gives a real hint', () => {
   assert.equal(game.clues[0].text, action.text);
 });
 
+test('guess the word waits for every guess before the next hint', () => {
+  const game = guessword.start([{ id: 'bot' }, { id: 'b' }, { id: 'c' }], { timed: false });
+  const first = guessword.botAct(game, 'bot');
+  guessword.act(game, 'bot', first);
+  assert.equal(guessword.botAct(game, 'bot'), null);
+  guessword.act(game, 'b', { action: 'guess', text: 'not it' });
+  assert.equal(guessword.botAct(game, 'bot'), null);
+  assert.deepEqual(guessword.publicView(game).waitingOn, ['c']);
+  guessword.act(game, 'c', { action: 'guess', text: 'still no' });
+  const next = guessword.botAct(game, 'bot');
+  assert.equal(next.action, 'clue');
+  assert.notEqual(next.text, first.text);
+});
+
 test('guess the word can start without a timer', () => {
   const game = guessword.start([{ id: 'a' }, { id: 'b' }], { timed: false });
   assert.equal(game.timed, false);
