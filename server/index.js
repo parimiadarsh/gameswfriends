@@ -4,6 +4,7 @@ const express = require('express');
 const QRCode = require('qrcode');
 const { WebSocketServer } = require('ws');
 const roomsApi = require('./rooms');
+const store = require('./store');
 
 const PORT = Number(process.env.PORT) || 3000;
 const app = express();
@@ -33,12 +34,19 @@ app.get('/health', (_req, res) => {
   res.json({ ok: true, ...roomsApi.stats(), voice: 'stun' });
 });
 
-function hostRoom(req, res) {
+async function hostRoom(req, res) {
   const name = roomsApi.cleanName(req.body && req.body.name);
   if (!name) return res.status(400).json({ ok: false, error: 'Enter your name.' });
-  const room = roomsApi.createRoom({ hostName: name });
-  const host = room.players[0];
-  res.json({ ok: true, code: room.code, token: host.token, playerId: host.id, hostToken: room.hostToken });
+  try {
+    await withStore(() => {
+      const room = roomsApi.createRoom({ hostName: name });
+      const host = room.players[0];
+      res.json({ ok: true, code: room.code, token: host.token, playerId: host.id, hostToken: room.hostToken });
+    });
+  } catch (error) {
+    console.error(error);
+    if (!res.headersSent) res.status(500).json({ ok: false, error: 'Could not start a room.' });
+  }
 }
 
 app.post('/api/host/room', hostRoom);
@@ -62,7 +70,12 @@ app.get('/api/qr', sendQr);
 app.get('/api/game', (req, res) => {
   if (req.query.text) return sendQr(req, res);
   if (req.query.clientId) return pollHttp(req, res);
-  res.json({ ok: true, ...roomsApi.stats(), voice: 'stun' });
+  withStore(() => {
+    res.json({ ok: true, ...roomsApi.stats(), voice: 'stun' });
+  }).catch((error) => {
+    console.error(error);
+    if (!res.headersSent) res.status(500).json({ ok: false });
+  });
 });
 
 function page(_req, res) {
@@ -87,9 +100,11 @@ wss.on('connection', (ws) => {
   ws.on('message', (raw) => {
     let msg;
     try { msg = JSON.parse(String(raw)); } catch { return; }
-    handle(ws, msg);
+    withStore(() => handle(ws, msg)).catch((error) => console.error(error));
   });
-  ws.on('close', () => leaveSocket(ws));
+  ws.on('close', () => {
+    withStore(() => leaveSocket(ws)).catch((error) => console.error(error));
+  });
 });
 
 function leaveSocket(ws) {
@@ -118,6 +133,7 @@ function handle(ws, msg) {
     const room = roomsApi.createRoom({ fromTv: true });
     ws.role = 'tv';
     ws.roomCode = room.code;
+    ws.hostToken = room.hostToken;
     room.tvSockets.add(ws);
     roomsApi.send(ws, { type: 'host.created', code: room.code, hostToken: room.hostToken });
     roomsApi.broadcast(room);
@@ -128,6 +144,7 @@ function handle(ws, msg) {
     if (!room || room.hostToken !== msg.hostToken) return fail(ws, 'no_room', 'That TV room is gone.');
     ws.role = 'tv';
     ws.roomCode = room.code;
+    ws.hostToken = room.hostToken;
     room.tvSockets.add(ws);
     roomsApi.send(ws, { type: 'host.resumed', code: room.code, hostToken: room.hostToken });
     roomsApi.broadcast(room);
@@ -169,6 +186,8 @@ function handle(ws, msg) {
   if (!room) return fail(ws, 'no_room', 'Join a room first.');
   const player = ws.playerId ? room.players.find((p) => p.id === ws.playerId) : null;
   const isLeader = player && roomsApi.leader(room) && roomsApi.leader(room).id === player.id;
+  const tvHost = ws.role === 'tv' && ws.hostToken && ws.hostToken === room.hostToken;
+  const canHost = isLeader || tvHost;
 
   if (type === 'player.leave') {
     if (player) {
@@ -198,34 +217,34 @@ function handle(ws, msg) {
     return;
   }
   if (type === 'host.start') {
-    if (!isLeader) return fail(ws, 'not_leader', 'Only the leader can start a game.');
+    if (!canHost) return fail(ws, 'not_leader', 'Only the leader can start a game.');
     const result = roomsApi.startGame(room, msg.game, msg.options);
     if (result.error) return fail(ws, 'start', result.error);
     roomsApi.broadcast(room);
     return;
   }
   if (type === 'host.end') {
-    if (!isLeader) return fail(ws, 'not_leader', 'Only the leader can end the game.');
+    if (!canHost) return fail(ws, 'not_leader', 'Only the leader can end the game.');
     roomsApi.endGame(room);
     roomsApi.broadcast(room);
     return;
   }
   if (type === 'host.kick') {
-    if (!isLeader) return fail(ws, 'not_leader', 'Only the leader can remove a player.');
+    if (!canHost) return fail(ws, 'not_leader', 'Only the leader can remove a player.');
     const result = roomsApi.kick(room, msg.playerId);
     if (result.error) return fail(ws, 'kick', result.error);
     roomsApi.broadcast(room);
     return;
   }
   if (type === 'host.addBot') {
-    if (!isLeader) return fail(ws, 'not_leader', 'Only the leader can add a bot.');
+    if (!canHost) return fail(ws, 'not_leader', 'Only the leader can add a bot.');
     const result = roomsApi.addBot(room);
     if (result.error) return fail(ws, 'bot', result.error);
     roomsApi.broadcast(room);
     return;
   }
   if (type === 'host.removeBot') {
-    if (!isLeader) return fail(ws, 'not_leader', 'Only the leader can remove a bot.');
+    if (!canHost) return fail(ws, 'not_leader', 'Only the leader can remove a bot.');
     const bot = [...room.players].reverse().find((p) => p.isBot);
     if (bot) room.players = room.players.filter((p) => p.id !== bot.id);
     roomsApi.broadcast(room);
@@ -261,6 +280,7 @@ function httpSocket(id) {
     role: null,
     roomCode: null,
     playerId: null,
+    hostToken: null,
     out: [],
     lastSeen: Date.now(),
     send(data) {
@@ -279,38 +299,60 @@ function drain(ws) {
 
 function sweepHttp(now = Date.now()) {
   for (const ws of httpClients.values()) {
-    if (now - ws.lastSeen < 20000) continue;
+    if (now - ws.lastSeen < 90000) continue;
     leaveSocket(ws);
     httpClients.delete(ws.id);
   }
 }
 
-function playHttp(req, res) {
-  const clientId = String(req.body.clientId || '').slice(0, 80);
-  if (!clientId) return res.status(400).json({ ok: false, error: 'Missing client.' });
-  roomsApi.tickRooms();
-  sweepHttp();
-  const ws = httpSocket(clientId);
-  handle(ws, req.body.message || {});
-  res.json({ ok: true, messages: drain(ws) });
+function withStore(fn) {
+  return store.withStore(httpClients, httpSocket, fn);
 }
 
-function pollHttp(req, res) {
+async function playHttp(req, res) {
+  const clientId = String(req.body.clientId || '').slice(0, 80);
+  if (!clientId) return res.status(400).json({ ok: false, error: 'Missing client.' });
+  try {
+    await withStore(() => {
+      roomsApi.tickRooms();
+      sweepHttp();
+      const ws = httpSocket(clientId);
+      handle(ws, req.body.message || {});
+      res.json({ ok: true, messages: drain(ws) });
+    });
+  } catch (error) {
+    console.error(error);
+    if (!res.headersSent) res.status(500).json({ ok: false, error: 'The game server could not save this room.' });
+  }
+}
+
+async function pollHttp(req, res) {
   const clientId = String(req.query.clientId || '').slice(0, 80);
   if (!clientId) return res.status(400).json({ ok: false, error: 'Missing client.' });
-  roomsApi.tickRooms();
-  sweepHttp();
-  const ws = httpClients.get(clientId);
-  if (!ws || !ws.roomCode) return res.json({ ok: true, messages: [] });
-  ws.lastSeen = Date.now();
-  const room = roomsApi.getRoom(ws.roomCode);
-  if (!room) {
-    ws.roomCode = null;
-    return res.json({ ok: true, messages: [{ type: 'room.closed' }] });
+  try {
+    await withStore(() => {
+      roomsApi.tickRooms();
+      sweepHttp();
+      const ws = httpClients.get(clientId);
+      if (!ws || !ws.roomCode) return res.json({ ok: true, messages: [] });
+      ws.lastSeen = Date.now();
+      const room = roomsApi.getRoom(ws.roomCode);
+      if (!room) {
+        ws.roomCode = null;
+        return res.json({ ok: true, messages: [{ type: 'room.closed' }] });
+      }
+      if (ws.role === 'player' && ws.playerId) {
+        const player = room.players.find((p) => p.id === ws.playerId);
+        if (player) player.connected = true;
+      }
+      const messages = drain(ws);
+      messages.push(roomsApi.stateFor(room, ws.playerId, ws.role === 'player' ? 'player' : ws.role === 'watch' ? 'watch' : 'tv'));
+      res.json({ ok: true, messages });
+    });
+  } catch (error) {
+    console.error(error);
+    if (!res.headersSent) res.status(500).json({ ok: false, error: 'The game server could not read this room.' });
   }
-  const messages = drain(ws);
-  messages.push(roomsApi.stateFor(room, ws.playerId, ws.role === 'player' ? 'player' : ws.role === 'watch' ? 'watch' : 'tv'));
-  res.json({ ok: true, messages });
 }
 
 function relayVoice(room, ws, msg) {
@@ -327,8 +369,10 @@ function relayVoice(room, ws, msg) {
 }
 
 setInterval(() => {
-  roomsApi.tickRooms();
-  sweepHttp();
+  withStore(() => {
+    roomsApi.tickRooms();
+    sweepHttp();
+  }).catch((error) => console.error(error));
 }, 500);
 
 if (require.main === module) {
